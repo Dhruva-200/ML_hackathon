@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>NEXUS · AI Threat Monitor</title>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: radial-gradient(circle at 10% 20%, #0a0f1e, #03050b);
+            font-family: 'Inter', sans-serif;
+            padding: 28px 24px;
+            color: #eef2ff;
+            min-height: 100vh;
+        }
+        .dashboard-container { max-width: 1600px; margin: 0 auto; }
+        /* Glass header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-bottom: 32px;
+            backdrop-filter: blur(12px);
+            background: rgba(15, 25, 45, 0.45);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 36px;
+            padding: 16px 28px;
+        }
+        .title-section h1 {
+            font-size: 1.85rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a5f3fc, #38bdf8);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .live-badge {
+            background: rgba(34, 197, 94, 0.18);
+            backdrop-filter: blur(4px);
+            border: 1px solid #22c55e;
+            border-radius: 60px;
+            padding: 6px 16px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .live-badge i { animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 0.3; } 100% { opacity: 1; } }
+        .reset-btn {
+            background: rgba(255,255,245,0.05);
+            border: 1px solid #334155;
+            border-radius: 40px;
+            padding: 8px 20px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .reset-btn:hover {
+            background: #1e293b;
+            border-color: #38bdf8;
+            color: white;
+        }
+        /* Stat cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        .stat-card {
+            background: rgba(18, 25, 45, 0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 32px;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            padding: 22px 20px;
+            transition: 0.2s;
+        }
+        .stat-card:hover { border-color: #38bdf8; transform: translateY(-3px); }
+        .stat-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            color: #94a3b8;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .stat-number {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(145deg, #f0f9ff, #bae6fd);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+        .risk-badge {
+            background: #0f212e;
+            border-radius: 32px;
+            padding: 4px 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: inline-block;
+            margin-left: 12px;
+        }
+        /* Chart card */
+        .chart-card {
+            background: rgba(12, 20, 35, 0.65);
+            backdrop-filter: blur(8px);
+            border-radius: 32px;
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            margin-bottom: 32px;
+            padding: 20px;
+        }
+        .two-col-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+        }
+        .feed-card {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            border-radius: 32px;
+            border: 1px solid rgba(71, 85, 105, 0.4);
+            overflow: hidden;
+        }
+        .feed-header {
+            padding: 18px 24px;
+            background: rgba(0, 0, 0, 0.25);
+            border-bottom: 1px solid #334155;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .feed-list {
+            max-height: 380px;
+            overflow-y: auto;
+        }
+        .alert-item, .ip-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 20px;
+            border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+            font-size: 0.9rem;
+        }
+        .alert-item:hover, .ip-item:hover { background: rgba(56, 189, 248, 0.07); }
+        .alert-text { flex: 1; word-break: break-word; }
+        .timestamp { font-size: 0.7rem; font-family: monospace; color: #7e8aa8; }
+        .empty-message { padding: 28px; text-align: center; color: #5b6e8c; }
+        @media (max-width: 860px) { .two-col-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="dashboard-container">
+    <div class="header">
+        <div class="title-section">
+            <h1><i class="fas fa-shield-haltered"></i> AI THREAT MONITOR · NEXUS</h1>
+            <div style="margin-top: 6px; font-size: 0.8rem; color: #94a3b8;">
+                <i class="fas fa-brain"></i> real‑time packet analysis + ML blocking
+            </div>
+        </div>
+        <div style="display: flex; gap: 16px; align-items: center;">
+            <div class="live-badge">
+                <i class="fas fa-circle"></i> LIVE FEED
+                <span id="liveIndicator">updating</span>
+            </div>
+            <button id="resetBtn" class="reset-btn"><i class="fas fa-sync-alt"></i> reset data</button>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-title"><i class="fas fa-globe"></i> UNIQUE IPS SEEN</div>
+            <div class="stat-number" id="totalIps">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-title"><i class="fas fa-ban"></i> TOTAL BLOCKED</div>
+            <div class="stat-number" id="totalBlocked">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-title"><i class="fas fa-chart-line"></i> THREAT INDEX</div>
+            <div><span class="stat-number" id="threatIndex">0</span><span class="risk-badge" id="riskLabel">CALM</span></div>
+        </div>
+    </div>
+
+    <!-- Packet rate graph -->
+    <div class="chart-card">
+        <div class="feed-header" style="border-bottom: none; padding-bottom: 0;">
+            <i class="fas fa-waveform"></i> PACKET RATE (packets/sec) · last 60 seconds
+        </div>
+        <canvas id="rateChart" width="400" height="160" style="max-height: 200px; width: 100%;"></canvas>
+    </div>
+
+    <!-- Alerts & Blocked IPs -->
+    <div class="two-col-grid">
+        <div class="feed-card">
+            <div class="feed-header"><i class="fas fa-bell" style="color:#f97316"></i> ALERTS · ML triage <span id="alertCount" style="margin-left:auto;">0</span></div>
+            <div class="feed-list" id="alertsList"><div class="empty-message">waiting for data...</div></div>
+        </div>
+        <div class="feed-card">
+            <div class="feed-header"><i class="fas fa-ban" style="color:#ef4444"></i> BLOCKED IPs <span id="blockedCount" style="margin-left:auto;">0</span></div>
+            <div class="feed-list" id="blockedList"><div class="empty-message">no blocked IPs</div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Chart setup
+    const ctx = document.getElementById('rateChart').getContext('2d');
+    let rateChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'packets / sec',
+                data: [],
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.08)',
+                borderWidth: 2.5,
+                pointRadius: 3,
+                fill: true,
+                tension: 0.2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            scales: { y: { beginAtZero: true, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                      x: { ticks: { color: '#94a3b8', maxRotation: 45 } } }
+        }
+    });
+
+    function updateUI(data) {
+        // stats
+        document.getElementById('totalIps').innerText = data.total_ips.toLocaleString();
+        document.getElementById('totalBlocked').innerText = data.total_blocked.toLocaleString();
+        const threat = data.threat_index;
+        document.getElementById('threatIndex').innerText = threat;
+        const riskLabel = document.getElementById('riskLabel');
+        if (threat >= 70) { riskLabel.innerHTML = '<i class="fas fa-skull"></i> CRITICAL'; riskLabel.style.background = '#7f1a1a'; }
+        else if (threat >= 40) { riskLabel.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ELEVATED'; riskLabel.style.background = '#b45309'; }
+        else { riskLabel.innerHTML = '<i class="fas fa-check-circle"></i> GUARDED'; riskLabel.style.background = '#14532d'; }
+
+        // alerts
+        const alertsDiv = document.getElementById('alertsList');
+        if (data.alerts.length === 0) {
+            alertsDiv.innerHTML = '<div class="empty-message">✅ no active alerts</div>';
+        } else {
+            alertsDiv.innerHTML = data.alerts.map(alert => `
+                <div class="alert-item">
+                    <div class="alert-icon"><i class="fas fa-bolt"></i></div>
+                    <div class="alert-text">⚠️ ${escapeHtml(alert)}</div>
+                </div>
+            `).join('');
+        }
+        document.getElementById('alertCount').innerText = data.alerts.length;
+
+        // blocked IPs
+        const blockedDiv = document.getElementById('blockedList');
+        if (data.blocked_ips.length === 0) {
+            blockedDiv.innerHTML = '<div class="empty-message">🛡️ no blocked IPs</div>';
+        } else {
+            blockedDiv.innerHTML = data.blocked_ips.map(ip => `
+                <div class="ip-item">
+                    <div class="alert-icon ip-icon"><i class="fas fa-skull-crosswalk"></i></div>
+                    <div class="alert-text"><strong>${escapeHtml(ip)}</strong> · blocked by AI</div>
+                </div>
+            `).join('');
+        }
+        document.getElementById('blockedCount').innerText = data.blocked_ips.length;
+
+        // update chart with packet rate history
+        if (data.packet_rate_history && data.packet_rate_history.length) {
+            const labels = data.packet_rate_history.map((_, i) => `-${data.packet_rate_history.length - i}s`);
+            rateChart.data.labels = labels;
+            rateChart.data.datasets[0].data = data.packet_rate_history;
+            rateChart.update();
+        }
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    async function fetchStats() {
+        try {
+            const response = await fetch('/api/stats');
+            const data = await response.json();
+            updateUI(data);
+            document.getElementById('liveIndicator').innerHTML = '<i class="fas fa-sync-alt"></i> live';
+            setTimeout(() => { if(document.getElementById('liveIndicator')) document.getElementById('liveIndicator').innerHTML = 'updating'; }, 1500);
+        } catch(e) { console.error('fetch error', e); }
+    }
+
+    async function resetDashboard() {
+        try {
+            await fetch('/api/reset', { method: 'POST' });
+            fetchStats(); // immediate refresh
+        } catch(e) { console.error('reset failed', e); }
+    }
+
+    // Poll every 2.5 seconds for real-time feel
+    setInterval(fetchStats, 2500);
+    fetchStats();
+
+    document.getElementById('resetBtn').addEventListener('click', resetDashboard);
+</script>
+</body>
+</html>

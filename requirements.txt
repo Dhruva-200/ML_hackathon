@@ -1,0 +1,4 @@
+flask
+scapy
+scikit-learn
+numpy
